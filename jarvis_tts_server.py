@@ -587,8 +587,49 @@ class JarvisImageManager:
         raise RuntimeError(last_fb_err or "Fallback image service unavailable.")
 
 
-SEARCH_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash"]
+SEARCH_MODELS = [
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+]
 NEWS_RSS_TIMEOUT = 12
+QUOTA_FRIENDLY_MSG = (
+    "Sir, Gemini API free quota limit has been reached temporarily. "
+    "Please wait 1 minute and try again."
+)
+
+
+def try_offline_math(query: str) -> str | None:
+    """Evaluate simple arithmetic expressions locally without calling Gemini."""
+    q = query.strip().lower()
+    q = re.sub(r"^(what is|calculate|compute|solve|eval|evaluate)\s+", "", q)
+    q = re.sub(r"\?$", "", q)
+    q = re.sub(r"\bplus\b", "+", q)
+    q = re.sub(r"\bminus\b", "-", q)
+    q = re.sub(r"\btimes\b|\bmultiplied by\b|\bx\b", "*", q)
+    q = re.sub(r"\bdivided by\b|\bover\b", "/", q)
+    q = re.sub(r"\s+", "", q)
+    if re.match(r"^[0-9\.\+\-\*/%\(\)]+$", q) and re.search(r"[\+\-\*/%]", q):
+        try:
+            import ast, operator as op
+            ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.Mod: op.mod, ast.USub: op.neg}
+            def _eval(node):
+                if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+                    return node.value
+                if isinstance(node, ast.BinOp) and type(node.op) in ops:
+                    return ops[type(node.op)](_eval(node.left), _eval(node.right))
+                if isinstance(node, ast.UnaryOp) and type(node.op) in ops:
+                    return ops[type(node.op)](_eval(node.operand))
+                raise ValueError("unsupported")
+            val = _eval(ast.parse(q, mode="eval").body)
+            if isinstance(val, float) and val.is_integer():
+                val = int(val)
+            return f"The answer to {q} is {val}."
+        except Exception:
+            return None
+    return None
 
 
 def fetch_google_news_rss(query: str, max_items: int = 6) -> list[dict]:
@@ -691,7 +732,7 @@ def ask_with_search(query: str, api_key: str, system: str = "", history: list | 
             "Answer clearly, concisely, and naturally as J.A.R.V.I.S. using these live headlines. "
             "Do not invent facts beyond the headlines."
         )
-        for model in ("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"):
+        for model in SEARCH_MODELS[:3]:
             try:
                 resp = client.models.generate_content(
                     model=model,
@@ -714,10 +755,19 @@ def ask_with_search(query: str, api_key: str, system: str = "", history: list | 
             except Exception as exc:
                 errors.append(f"rss_sum({model}): {str(exc)[:120]}")
 
-    raise RuntimeError(" | ".join(errors))
+    joined = " | ".join(errors)
+    if "429" in joined or "RESOURCE_EXHAUSTED" in joined:
+        raise RuntimeError(QUOTA_FRIENDLY_MSG)
+    raise RuntimeError(joined)
 
 
-VISION_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]
+VISION_MODELS = [
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+]
 HAND_MODEL_PATH = BASE_DIR / "hand_landmarker.task"
 
 
@@ -1072,9 +1122,22 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     length = int(self.headers.get("Content-Length", "0") or 0)
                     data = json.loads(self.rfile.read(length).decode("utf-8"))
                     query = str(data.get("query", "")).strip()
+                    if not query:
+                        self._send_json(400, {"ok": False, "error": "Missing query."})
+                        return
+
+                    # Offline calculator never needs Gemini quota
+                    math_ans = try_offline_math(query)
+                    if math_ans:
+                        if req_path == "/api/ask":
+                            self._send_json(200, {"ok": True, "answer": math_ans, "source": "Built-in Calculator", "usedGemini": False, "references": []})
+                        else:
+                            self._send_json(200, {"ok": True, "text": math_ans, "model": "Built-in Calculator", "grounded": False, "references": []})
+                        return
+
                     api_key = resolve_api_key(data.get("apiKey"))
-                    if not query or not api_key:
-                        self._send_json(400, {"ok": False, "error": "Missing query or GEMINI_API_KEY."})
+                    if not api_key:
+                        self._send_json(400, {"ok": False, "error": "Missing GEMINI_API_KEY."})
                         return
                     res = ask_with_search(query, api_key, str(data.get("system", "")), data.get("history"))
                     if req_path == "/api/ask":
@@ -1082,7 +1145,14 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     else:
                         self._send_json(200, res)
                 except Exception as exc:
-                    self._send_json(502, {"ok": False, "error": str(exc)})
+                    err_msg = str(exc)
+                    if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg or "free quota limit" in err_msg.lower():
+                        if req_path == "/api/ask":
+                            self._send_json(200, {"ok": True, "answer": QUOTA_FRIENDLY_MSG, "source": "Gemini Quota Notice", "usedGemini": False, "references": []})
+                        else:
+                            self._send_json(429, {"ok": False, "error": QUOTA_FRIENDLY_MSG})
+                    else:
+                        self._send_json(502, {"ok": False, "error": err_msg})
                 return
 
             if req_path in ("/generate-image", "/api/image/generate"):

@@ -333,8 +333,8 @@ function Get-EffectiveGeminiKey {
 function Query-Gemini([string]$Query, [string]$Level, [array]$History) {
     $apiKey = Get-EffectiveGeminiKey
     if ([string]::IsNullOrWhiteSpace($apiKey)) { return $null }
-    $primary = if ($Config.geminiModel) { $Config.geminiModel } else { "gemini-flash-lite-latest" }
-    if ($primary -eq "gemini-2.0-flash") { $primary = "gemini-flash-lite-latest" }
+    $primary = if ($Config.geminiModel) { $Config.geminiModel } else { "gemini-3.1-flash-lite-preview" }
+    if ($primary -eq "gemini-2.0-flash" -or $primary -eq "gemini-2.5-flash") { $primary = "gemini-3.1-flash-lite-preview" }
 
     $levelInstruction = switch ($Level) {
         "nursery" { "Explain in a very warm, playful, simple way suitable for a Nursery or Kindergarten child (ages 3-6), using short sentences and friendly examples." }
@@ -419,7 +419,7 @@ IMPORTANT NCERT EDITION KNOWLEDGE (MUST FOLLOW EXACTLY):
         }
     } | ConvertTo-Json -Depth 8
 
-    $candidates = @($primary, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.8-flash") | Select-Object -Unique
+    $candidates = @($primary, "gemini-3.1-flash-lite-preview", "gemini-3-flash-preview", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest") | Select-Object -Unique
     $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
     $lastErr = $null
     foreach ($m in $candidates) {
@@ -1175,7 +1175,21 @@ while ($Running -and $Listener.IsListening) {
                 continue
             }
 
-            # 1) Try Gemini API if configured (via .env GEMINI_API_KEY, env var, or config.json)
+            # 1) Built-in safe math calculator runs offline FIRST (zero API quota used)
+            $mathRes = Try-SafeMath $query
+            if ($mathRes.matched) {
+                Send-Json $Response @{
+                    ok = $true
+                    answer = $mathRes.answer
+                    source = $mathRes.source
+                    level = $mathRes.level
+                    usedGemini = $false
+                    references = @()
+                }
+                continue
+            }
+
+            # 2) Try Gemini API if configured (via .env GEMINI_API_KEY, env var, or config.json)
             $geminiError = $null
             if (-not [string]::IsNullOrWhiteSpace((Get-EffectiveGeminiKey))) {
                 try {
@@ -1194,20 +1208,6 @@ while ($Running -and $Listener.IsListening) {
                 } catch {
                     $geminiError = $_.Exception.Message
                 }
-            }
-
-            # 2) Built-in safe math calculator
-            $mathRes = Try-SafeMath $query
-            if ($mathRes.matched) {
-                Send-Json $Response @{
-                    ok = $true
-                    answer = $mathRes.answer
-                    source = $mathRes.source
-                    level = $mathRes.level
-                    usedGemini = $false
-                    references = @()
-                }
-                continue
             }
 
             # 3) Built-in curated Nursery -> IAS -> Space Scientist knowledge base
@@ -1248,17 +1248,23 @@ while ($Running -and $Listener.IsListening) {
                 continue
             }
 
-            # 5) Friendly fallback with guidance to add a free Gemini API key
-            $fallbackMsg = "I could not find an exact entry for `"$query`" in my offline Nursery-to-Space-Science knowledge base or Wikipedia right now."
-            if (-not [string]::IsNullOrWhiteSpace($Config.geminiApiKey) -and $geminiError) {
-                $fallbackMsg += " Also, the Gemini API returned an error: $geminiError"
+            # 5) Friendly fallback (clean 429 quota notice if Gemini quota was reached)
+            if ($geminiError -and ($geminiError -match "429|RESOURCE_EXHAUSTED|free quota limit")) {
+                $fallbackMsg = "Sir, Gemini API free quota limit has been reached temporarily. Please wait 1 minute and try again."
+                $fbSource = "Gemini Quota Notice"
             } else {
-                $fallbackMsg += " Tip: Open Settings (gear icon) and add your Gemini API key for full conversational answers across Nursery, School, IAS/UPSC, and Space Scientist topics."
+                $fallbackMsg = "I could not find an exact entry for `"$query`" in my offline Nursery-to-Space-Science knowledge base or Wikipedia right now."
+                $fbSource = "Jarvis Local Engine"
+                if (-not [string]::IsNullOrWhiteSpace($Config.geminiApiKey) -and $geminiError) {
+                    $fallbackMsg += " Also, the Gemini API returned an error: $geminiError"
+                } else {
+                    $fallbackMsg += " Tip: Open Settings (gear icon) and add your Gemini API key for full conversational answers across Nursery, School, IAS/UPSC, and Space Scientist topics."
+                }
             }
             Send-Json $Response @{
                 ok = $true
                 answer = $fallbackMsg
-                source = "Jarvis Local Engine"
+                source = $fbSource
                 level = $level
                 usedGemini = $false
                 references = $arxivRefs

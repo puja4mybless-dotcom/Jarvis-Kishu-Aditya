@@ -1318,6 +1318,13 @@
       await runAction({ action: "open_map", mode: "route", query: mapMatch[1].trim() }, true);
       return;
     }
+    if (/^(?:open\s+(?:the\s+)?map|show\s+(?:the\s+)?map|map\s+(?:khol\s*do|kholo|dikhao|open\s*karo))$/i.test(text)) {
+      ensureAudioContext();
+      showMapPanel();
+      setMapStatus("SYS.MAP // READY");
+      addMessage("jarvis", "Opening the tactical holographic map.", "Tactical Map");
+      return;
+    }
     if ((mapMatch = text.match(/^(.+?)\s+ka\s+map\s+(?:khol\s*do|dikhao|open\s*karo|show\s*karo)$/i)) ||
         (mapMatch = text.match(/^(?:open|show)\s+(?:the\s+)?map\s+(?:of|for)\s+(.+)$/i))) {
       await runAction({ action: "open_map", mode: "search", query: mapMatch[1].trim() }, true);
@@ -1559,7 +1566,7 @@
     $("cfgAssistantName").value = cfg.assistantName || "J.A.R.V.I.S.";
     $("cfgUserName").value = cfg.userName || "";
     $("cfgGeminiKey").value = "";
-    $("cfgGeminiModel").value = (!cfg.geminiModel || cfg.geminiModel === "gemini-2.0-flash" || cfg.geminiModel === "gemini-2.5-flash") ? "gemini-3.5-flash-lite" : cfg.geminiModel;
+    $("cfgGeminiModel").value = (!cfg.geminiModel || cfg.geminiModel === "gemini-2.0-flash" || cfg.geminiModel === "gemini-2.5-flash") ? "gemini-3.1-flash-lite-preview" : cfg.geminiModel;
     $("cfgGoogleMode").value = cfg.googleEcosystemMode || "core";
 
     if (cfg.envKeyPresent) {
