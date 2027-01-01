@@ -1220,3 +1220,19 @@ html, body {
   .jarvis-map-orb { width: 92px; height: 92px; bottom: 92px; right: 12px; }
   .speedometer-hud { bottom: 92px; left: 12px; }
 }
+
+/* --- Device awareness --- */
+body.device-mobile { overflow: auto; height: auto; }
+body.device-mobile .app-shell { height: auto; min-height: 100dvh; padding: 8px; }
+body.device-mobile .main-layout { display: flex; flex-direction: column; overflow: visible; }
+body.device-mobile .center-stage { order: -1; min-height: 78dvh; }
+body.device-mobile .sidebar { overflow: visible; }
+body.device-mobile .topbar { flex-wrap: wrap; }
+body.device-mobile .pc-only,
+body.device-mobile :is(#lockTopBtn, #lockPcBtn, #openChromeBtn, #openExplorerBtn, #openSettingsWinBtn,
+  #openCalcBtn, #openNotepadBtn, #openImgFolderBtn, #shutdownBtn) { display: none !important; }
+body.device-mobile .phone-panel { order: -1; border-color: var(--accent); }
+body.device-mobile :is(.action-btn, .icon-btn, .map-btn) { min-height: 44px; }
+body.device-mobile .mic-btn { width: 56px; height: 56px; border-color: var(--accent); }
+body.device-mobile :is(#commandInput, #phoneInput) { min-width: 0; font-size: 16px; }
+body.device-mobile #mapTopBtn { border-color: var(--accent); background: var(--accent-soft); }
