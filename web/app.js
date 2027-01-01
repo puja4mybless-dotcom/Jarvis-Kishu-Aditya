@@ -1196,6 +1196,26 @@
           await handleOpenMap(res.mode, res.query);
           return res;
         }
+        if (res.action === "OPEN_URLS" && Array.isArray(res.urls)) {
+          let blocked = 0;
+          for (const u of res.urls) {
+            if (typeof u !== "string") continue;
+            if (u.startsWith("tel:")) {
+              window.location.href = u;
+            } else if (/^https?:\/\//i.test(u)) {
+              const win = window.open(u, "_blank", "noopener,noreferrer");
+              if (!win) blocked += 1;
+            }
+          }
+          const note = blocked > 0
+            ? `${res.message || "Opened."} (Note: ${blocked} popup tab(s) were blocked by your browser — allow popups for this site to open all tabs at once.)`
+            : (res.message || "Opened in browser.");
+          if (!quiet) {
+            addMessage("jarvis", note, "Browser Action");
+            speakText(res.message || "Done.");
+          }
+          return res;
+        }
         if (!quiet) {
           addMessage("jarvis", res.message || "Done.", "System Action", { results: res.results });
           speakText(res.message || "Done.");
@@ -1355,6 +1375,16 @@
       );
       if (gHit) {
         await runAction({ action: "open_google_app", appId: gHit.id });
+        return;
+      }
+
+      // Direct website URLs or domain names (e.g. "open https://github.com" or "open wikipedia.org")
+      if (/^https?:\/\//i.test(target)) {
+        await runAction({ action: "open_url", url: target });
+        return;
+      }
+      if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(target) && !/\.(exe|txt|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp3|mp4|zip)$/i.test(target)) {
+        await runAction({ action: "open_url", url: `https://${target}` });
         return;
       }
 

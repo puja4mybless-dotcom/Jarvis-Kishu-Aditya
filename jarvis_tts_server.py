@@ -1061,6 +1061,34 @@ TTS = JarvisTTSManager()
 IMG = JarvisImageManager()
 
 
+GOOGLE_APPS = [
+    {"id": "search", "name": "Google Search", "url": "https://www.google.com", "core": True, "desc": "Web search"},
+    {"id": "gmail", "name": "Gmail", "url": "https://mail.google.com", "core": True, "desc": "Email"},
+    {"id": "youtube", "name": "YouTube", "url": "https://www.youtube.com", "core": True, "desc": "Videos & channels"},
+    {"id": "drive", "name": "Google Drive", "url": "https://drive.google.com", "core": True, "desc": "Cloud storage"},
+    {"id": "docs", "name": "Google Docs", "url": "https://docs.google.com", "core": True, "desc": "Documents"},
+    {"id": "sheets", "name": "Google Sheets", "url": "https://sheets.google.com", "core": True, "desc": "Spreadsheets"},
+    {"id": "slides", "name": "Google Slides", "url": "https://slides.google.com", "core": False, "desc": "Presentations"},
+    {"id": "forms", "name": "Google Forms", "url": "https://forms.google.com", "core": False, "desc": "Surveys & forms"},
+    {"id": "calendar", "name": "Google Calendar", "url": "https://calendar.google.com", "core": True, "desc": "Schedule"},
+    {"id": "meet", "name": "Google Meet", "url": "https://meet.google.com", "core": False, "desc": "Video calls"},
+    {"id": "chat", "name": "Google Chat", "url": "https://chat.google.com", "core": False, "desc": "Messaging"},
+    {"id": "maps", "name": "Google Maps", "url": "https://maps.google.com", "core": True, "desc": "Maps & navigation"},
+    {"id": "earth", "name": "Google Earth", "url": "https://earth.google.com", "core": False, "desc": "3D globe"},
+    {"id": "photos", "name": "Google Photos", "url": "https://photos.google.com", "core": False, "desc": "Photo library"},
+    {"id": "translate", "name": "Google Translate", "url": "https://translate.google.com", "core": False, "desc": "Translation"},
+    {"id": "keep", "name": "Google Keep", "url": "https://keep.google.com", "core": False, "desc": "Notes & lists"},
+    {"id": "contacts", "name": "Google Contacts", "url": "https://contacts.google.com", "core": False, "desc": "Contacts"},
+    {"id": "classroom", "name": "Google Classroom", "url": "https://classroom.google.com", "core": False, "desc": "Classes"},
+    {"id": "gemini", "name": "Google Gemini", "url": "https://gemini.google.com", "core": False, "desc": "AI assistant"},
+    {"id": "notebooklm", "name": "NotebookLM", "url": "https://notebooklm.google.com", "core": False, "desc": "Research notes"},
+    {"id": "news", "name": "Google News", "url": "https://news.google.com", "core": False, "desc": "Top headlines"},
+    {"id": "scholar", "name": "Google Scholar", "url": "https://scholar.google.com", "core": False, "desc": "Research papers"},
+    {"id": "colab", "name": "Google Colab", "url": "https://colab.research.google.com", "core": False, "desc": "Python notebooks"},
+    {"id": "play", "name": "Google Play", "url": "https://play.google.com", "core": False, "desc": "Apps & games"},
+]
+
+
 class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     # On Windows, address reuse lets a second server share the port with a stale one
@@ -1165,7 +1193,7 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                         "defaultLevel": "auto",
                         "googleEcosystemMode": "core",
                         "chromeAvailable": False,
-                        "googleApps": [],
+                        "googleApps": GOOGLE_APPS,
                         "quickFolders": [],
                         "drives": [],
                     },
@@ -1239,7 +1267,84 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                         mode = "search"
                     self._send_json(200, {"ok": True, "action": "OPEN_MAP", "mode": mode, "query": query, "message": f"Map mode: {mode}"})
                     return
-                self._send_json(400, {"ok": False, "error": f"Action '{action}' requires local Windows host."})
+
+                if action == "open_youtube_search":
+                    q = str(data.get("query", "")).strip()
+                    url = f"https://www.youtube.com/results?search_query={urllib.parse.quote_plus(q)}" if q else "https://www.youtube.com"
+                    msg = f'Searching YouTube for "{q}".' if q else "Opening YouTube."
+                    self._send_json(200, {"ok": True, "action": "OPEN_URLS", "urls": [url], "message": msg})
+                    return
+
+                if action == "open_youtube_channel":
+                    ch = str(data.get("query", "")).strip()
+                    if not ch:
+                        url, msg = "https://www.youtube.com", "Opening YouTube."
+                    elif ch.startswith("@"):
+                        handle = re.sub(r"[^a-zA-Z0-9_\.\-@]", "", ch)
+                        url, msg = f"https://www.youtube.com/{handle}", f"Opening YouTube channel {handle}."
+                    else:
+                        url = f"https://www.youtube.com/results?search_query={urllib.parse.quote_plus(ch)}&sp=EgIQAg%3D%3D"
+                        msg = f'Searching YouTube for channel "{ch}".'
+                    self._send_json(200, {"ok": True, "action": "OPEN_URLS", "urls": [url], "message": msg})
+                    return
+
+                if action == "open_google_app":
+                    app_id = str(data.get("appId", "")).lower().strip()
+                    hit = next((a for a in GOOGLE_APPS if a["id"] == app_id or a["name"].lower() == app_id), None)
+                    if not hit:
+                        self._send_json(400, {"ok": False, "error": f"Unknown Google app: {app_id}"})
+                        return
+                    self._send_json(200, {"ok": True, "action": "OPEN_URLS", "urls": [hit["url"]], "message": f"Opening {hit['name']}."})
+                    return
+
+                if action == "open_google_all":
+                    mode = str(data.get("mode", "core")).lower().strip()
+                    selected = GOOGLE_APPS if mode in ("all", "full") else [a for a in GOOGLE_APPS if a["core"]]
+                    urls = [a["url"] for a in selected]
+                    label = "full" if mode in ("all", "full") else "core"
+                    self._send_json(200, {"ok": True, "action": "OPEN_URLS", "urls": urls, "message": f"Opening {label} Google ecosystem ({len(urls)} apps) in browser tabs."})
+                    return
+
+                if action == "open_url":
+                    url = str(data.get("url", "")).strip()
+                    if not re.match(r"^https?://", url, flags=re.IGNORECASE):
+                        self._send_json(400, {"ok": False, "error": "Only http/https URLs are allowed."})
+                        return
+                    self._send_json(200, {"ok": True, "action": "OPEN_URLS", "urls": [url], "message": f"Opening {url}."})
+                    return
+
+                if action == "call_number":
+                    raw_num = str(data.get("number", "")).strip()
+                    via = str(data.get("via", "tel")).lower().strip()
+                    clean = re.sub(r"[^0-9\+\-\(\)\s]", "", raw_num)
+                    digits = re.sub(r"[^0-9]", "", clean)
+                    if len(digits) < 3 or len(digits) > 16:
+                        self._send_json(400, {"ok": False, "error": "Please enter a valid phone number (3 to 16 digits)."})
+                        return
+                    if via == "whatsapp":
+                        self._send_json(200, {"ok": True, "action": "OPEN_URLS", "urls": [f"https://wa.me/{digits}"], "message": f"Opening WhatsApp for {clean}."})
+                    else:
+                        tel_target = re.sub(r"\s+", "", clean)
+                        self._send_json(200, {"ok": True, "action": "OPEN_URLS", "urls": [f"tel:{tel_target}"], "message": f"Launching dialer for {clean}."})
+                    return
+
+                local_only_labels = {
+                    "lock_pc": "Lock Computer",
+                    "open_path": "Local File/Folder Explorer",
+                    "search_files": "Local File Search",
+                    "open_windows_app": "Windows Desktop Apps",
+                }
+                friendly = local_only_labels.get(action, action or "This action")
+                self._send_json(
+                    400,
+                    {
+                        "ok": False,
+                        "error": (
+                            f"{friendly} is only available when Jarvis is running locally on your Windows PC. "
+                            "On the cloud server, you can still use YouTube, Google Apps, websites, Map/GPS, AI Chat, and Image Generation!"
+                        ),
+                    },
+                )
                 return
 
             if req_path in ("/vision", "/gesture"):
