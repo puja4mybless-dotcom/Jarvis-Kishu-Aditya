@@ -1,0 +1,148 @@
+{
+  "entries": [
+    {
+      "level": "Nursery",
+      "keywords": ["alphabet", "abc", "letters", "a for apple"],
+      "title": "The English Alphabet (A to Z)",
+      "answer": "The English alphabet has 26 letters: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z. There are 5 vowels (A, E, I, O, U) and 21 consonants. For example: A for Apple, B for Ball, C for Cat, D for Dog, E for Elephant!"
+    },
+    {
+      "level": "Nursery",
+      "keywords": ["colors", "colours", "rainbow"],
+      "title": "Rainbow Colors (VIBGYOR)",
+      "answer": "A rainbow has 7 lovely colors! You can remember them as VIBGYOR: Violet, Indigo, Blue, Green, Yellow, Orange, and Red."
+    },
+    {
+      "level": "Nursery",
+      "keywords": ["counting", "numbers", "1 to 10", "1 to 20", "one two"],
+      "title": "Counting Numbers (1 to 20)",
+      "answer": "Let us count together! 1 (One), 2 (Two), 3 (Three), 4 (Four), 5 (Five), 6 (Six), 7 (Seven), 8 (Eight), 9 (Nine), 10 (Ten), 11 (Eleven), 12 (Twelve), 13 (Thirteen), 14 (Fourteen), 15 (Fifteen), 16 (Sixteen), 17 (Seventeen), 18 (Eighteen), 19 (Nineteen), 20 (Twenty)."
+    },
+    {
+      "level": "Nursery",
+      "keywords": ["shapes", "circle", "triangle", "square", "rectangle"],
+      "title": "Basic Shapes",
+      "answer": "Basic shapes are: Circle (round like a ball with no corners), Triangle (3 sides and 3 corners), Square (4 equal sides and 4 corners), Rectangle (4 sides with opposite sides equal), Oval (like an egg), and Star (pointed like stars in the night sky)."
+    },
+    {
+      "level": "Nursery",
+      "keywords": ["days of the week", "week days", "7 days"],
+      "title": "Days of the Week",
+      "answer": "There are 7 days in a week: Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, and Saturday."
+    },
+    {
+      "level": "Nursery",
+      "keywords": ["months of the year", "12 months", "months"],
+      "title": "Months of the Year",
+      "answer": "There are 12 months in a year: January, February, March, April, May, June, July, August, September, October, November, and December."
+    },
+    {
+      "level": "Nursery",
+      "keywords": ["solar system", "planets", "planet names"],
+      "title": "Planets of Our Solar System",
+      "answer": "There are 8 planets orbiting the Sun, from closest to farthest: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune. You can remember them with: My Very Educated Mother Just Served Us Noodles."
+    },
+    {
+      "level": "Nursery",
+      "keywords": ["twinkle", "rhyme", "poem", "nursery rhyme"],
+      "title": "Twinkle, Twinkle, Little Star",
+      "answer": "Twinkle, twinkle, little star, how I wonder what you are! Up above the world so high, like a diamond in the sky. Twinkle, twinkle, little star, how I wonder what you are!"
+    },
+    {
+      "level": "School",
+      "keywords": ["photosynthesis"],
+      "title": "Photosynthesis",
+      "answer": "Photosynthesis is the process by which green plants make their own food (glucose) using sunlight, carbon dioxide (CO2) from the air, and water (H2O) from the soil, with chlorophyll inside chloroplasts. Equation: 6CO2 + 6H2O + light energy -> C6H12O6 + 6O2."
+    },
+    {
+      "level": "School",
+      "keywords": ["newton", "laws of motion", "first law", "second law", "third law"],
+      "title": "Newton's Three Laws of Motion",
+      "answer": "First Law (Inertia): An object remains at rest or in uniform motion unless acted on by a net external force. Second Law: Force equals mass times acceleration (F = m * a, more generally F = dp/dt). Third Law: For every action, there is an equal and opposite reaction."
+    },
+    {
+      "level": "School",
+      "keywords": ["pythagoras", "pythagorean theorem"],
+      "title": "Pythagorean Theorem",
+      "answer": "In a right-angled triangle, the square of the hypotenuse (c) equals the sum of the squares of the other two sides (a and b): a^2 + b^2 = c^2."
+    },
+    {
+      "level": "IAS / UPSC",
+      "keywords": ["preamble", "indian constitution", "constitution of india"],
+      "title": "Preamble of the Indian Constitution",
+      "answer": "The Preamble declares India to be a Sovereign, Socialist, Secular, Democratic, Republic committed to securing Justice (social, economic, political), Liberty (thought, expression, belief, faith, worship), Equality (status and opportunity), and Fraternity (assuring dignity of the individual and unity and integrity of the Nation). Adopted on 26 November 1949; 'Socialist', 'Secular', and 'Integrity' were added by the 42nd Constitutional Amendment Act, 1976."
+    },
+    {
+      "level": "IAS / UPSC",
+      "keywords": ["fundamental rights", "article 12", "article 35", "article 14", "article 21", "article 32"],
+      "title": "Fundamental Rights (Part III, Articles 12–35)",
+      "answer": "The Indian Constitution guarantees 6 Fundamental Rights: (1) Right to Equality (Articles 14–18), (2) Right to Freedom (Articles 19–22, including Art. 21 Right to Life & Personal Liberty), (3) Right against Exploitation (Articles 23–24), (4) Right to Freedom of Religion (Articles 25–28), (5) Cultural and Educational Rights (Articles 29–30), and (6) Right to Constitutional Remedies (Article 32 — called the 'heart and soul of the Constitution' by Dr. B. R. Ambedkar). Right to Property (Art. 31) was moved to Art. 300A by the 44th Amendment (1978)."
+    },
+    {
+      "level": "IAS / UPSC",
+      "keywords": ["dpsp", "directive principles", "part iv", "article 36", "article 51"],
+      "title": "Directive Principles of State Policy (DPSP)",
+      "answer": "Contained in Part IV (Articles 36–51) and inspired by the Irish Constitution, DPSPs are non-justiciable guidelines for the State to establish a Welfare State and socio-economic democracy. Examples include Uniform Civil Code (Art. 44), Village Panchayats (Art. 40), Free Legal Aid (Art. 39A), Environmental Protection (Art. 48A), and International Peace (Art. 51)."
+    },
+    {
+      "level": "IAS / UPSC",
+      "keywords": ["upsc", "ias exam", "civil services", "prelims", "mains"],
+      "title": "UPSC Civil Services Exam (IAS) Structure",
+      "answer": "The UPSC CSE has 3 stages: (1) Prelims: GS Paper I (200 marks, merit for cut-off) and CSAT Paper II (200 marks, qualifying at 33%). (2) Mains (1750 marks total): Qualifying Language & English papers, plus 9 papers counted (actually 7 merit papers: Essay, GS I–IV, Optional Papers I & II, each 250 marks). (3) Personality Test / Interview: 275 marks. Grand Total for merit: 2025 marks."
+    },
+    {
+      "level": "IAS / UPSC",
+      "keywords": ["basic structure", "kesavananda", "kesavananda bharati"],
+      "title": "Basic Structure Doctrine (1973)",
+      "answer": "Established by the Supreme Court in Kesavananda Bharati v. State of Kerala (1973), holding that while Parliament can amend any part of the Constitution under Article 368, it cannot alter or destroy its 'Basic Structure'—such as Supremacy of the Constitution, Secularism, Federalism, Judicial Review, Free and Fair Elections, and Separation of Powers."
+    },
+    {
+      "level": "Space Scientist",
+      "keywords": ["tsiolkovsky", "rocket equation", "delta v", "delta-v", "isp", "specific impulse"],
+      "title": "Tsiolkovsky Rocket Equation",
+      "answer": "The fundamental equation of astronautics is delta_v = I_sp * g0 * ln(m0 / mf) = v_e * ln(m0 / mf), where v_e is effective exhaust velocity, I_sp is specific impulse (s), g0 = 9.80665 m/s^2, m0 is initial wet mass, and mf is final dry mass. Because of the logarithmic dependence on mass ratio, multi-stage rockets are essential for orbital launch: typical LEO requires ~9.3–10 km/s total delta-v including gravity and aerodynamic drag losses."
+    },
+    {
+      "level": "Space Scientist",
+      "keywords": ["escape velocity", "orbital velocity", "circular orbit"],
+      "title": "Orbital & Escape Velocity",
+      "answer": "Circular orbital velocity at radius r from the center of mass M is v_orb = sqrt(G*M / r). Escape velocity is v_esc = sqrt(2*G*M / r) = sqrt(2) * v_orb. At Earth's surface (R ~ 6371 km), v_esc ~ 11.186 km/s, while in Low Earth Orbit (~400 km altitude, ISS), v_orb ~ 7.67 km/s. For a general Keplerian orbit, the vis-viva equation gives v^2 = mu * (2/r - 1/a), where mu = G*M and a is the semi-major axis."
+    },
+    {
+      "level": "Space Scientist",
+      "keywords": ["kepler", "kepler's laws", "vis-viva", "hohmann", "transfer orbit"],
+      "title": "Kepler's Laws & Hohmann Transfer",
+      "answer": "Kepler's Laws: (1) Orbits are ellipses with the central body at one focus. (2) Equal areas are swept in equal times (conservation of angular momentum). (3) T^2 = (4 * pi^2 / mu) * a^3. A Hohmann transfer is the minimum-energy two-impulse elliptical transfer between coplanar circular orbits of radii r1 and r2, with semi-major axis a_t = (r1 + r2) / 2 and transfer time t_H = pi * sqrt(a_t^3 / mu)."
+    },
+    {
+      "level": "Space Scientist",
+      "keywords": ["isro", "chandrayaan", "gaganyaan", "mangalyaan", "aditya-l1", "aditya l1", "pslv", "lvm3"],
+      "title": "Key ISRO Missions & Launch Vehicles",
+      "answer": "India's ISRO landmarks include: Mangalyaan (MOM, 2013–14 — first Asian nation to reach Mars orbit on maiden attempt), Chandrayaan-3 (2023 — first soft landing near the Moon's south polar region via Vikram lander and Pragyan rover), Aditya-L1 (2023–24 — solar observatory at the Sun–Earth Lagrange Point L1), and Gaganyaan (human spaceflight program using human-rated LVM3). Primary launch vehicles: PSLV (reliable Polar workhorse), GSLV Mk II (cryogenic CE-7.5 upper stage), LVM3 (heavy lift, CE-20 cryogenic), and SSLV (small satellites)."
+    },
+    {
+      "level": "Space Scientist",
+      "keywords": ["black hole", "schwarzschild", "event horizon", "hawking radiation"],
+      "title": "Black Holes & Event Horizon",
+      "answer": "For a non-rotating, uncharged (Schwarzschild) black hole of mass M, the event horizon radius is r_s = 2*G*M / c^2 (~2.95 km per solar mass). Rotating black holes follow the Kerr metric and have an ergosphere where frame-dragging occurs. Quantum field theory in curved spacetime predicts Hawking radiation with temperature T_H = (hbar * c^3) / (8 * pi * G * M * k_B). General Relativity models gravity not as a force, but as spacetime curvature: G_{mu nu} + Lambda * g_{mu nu} = (8*pi*G / c^4) * T_{mu nu}."
+    },
+    {
+      "level": "Space Scientist",
+      "keywords": ["lagrange", "jwst", "james webb", "l1", "l2", "halo orbit"],
+      "title": "Lagrange Points & JWST",
+      "answer": "In the circular restricted three-body problem (e.g., Sun–Earth), there are 5 equilibrium points (L1–L5). L1, L2, and L3 are collinear and saddle-unstable (requiring station-keeping). Aditya-L1 orbits Sun–Earth L1 for continuous solar viewing. The James Webb Space Telescope (JWST) operates in a halo orbit around Sun–Earth L2 (~1.5 million km from Earth), keeping the Sun, Earth, and Moon behind its 5-layer sunshield so its infrared instruments stay below 50 K. L4 and L5 (60 degrees ahead/behind) are stable for sufficiently small mass ratios."
+    },
+    {
+      "level": "Space Scientist",
+      "keywords": ["relativity", "einstein", "time dilation", "e=mc2", "lorentz"],
+      "title": "Special & General Relativity",
+      "answer": "Special Relativity (1905) gives the Lorentz factor gamma = 1 / sqrt(1 - v^2 / c^2), leading to time dilation (dt = gamma * dtau), length contraction, and mass-energy equivalence E = gamma * m * c^2 (at rest, E0 = m*c^2). In GPS satellites, both Special Relativity (slowing by ~7 us/day due to orbital speed) and General Relativity (speeding up by ~45 us/day due to weaker gravitational potential) combine for a net +38 us/day correction (~11 km/day drift if uncorrected!)."
+    },
+    {
+      "level": "School",
+      "keywords": ["exploring society", "new ncert class 8", "hamare atit 3", "our pasts 3", "old vs new ncert"],
+      "title": "NCERT Class 8 Social Science — New Book vs Old Book (Complete Chapter List)",
+      "answer": "NEW NCERT Class 8 (NCF-SE 2023 / 2025-26) — 'Exploring Society: India and Beyond': PART 1: Ch 1 Natural Resources and Their Use (Geography), Ch 2 Reshaping India's Political Map (History), Ch 3 The Rise of the Marathas (History), Ch 4 The Colonial Era in India (History), Ch 5 Universal Franchise and India's Electoral System (Civics), Ch 6 The Parliamentary System: Legislature and Executive (Civics), Ch 7 Factors of Production (Economics). PART 2: Ch 1 World Geography: Some Glimpses, Ch 2 India's Long Road to Independence (History), Ch 3 A Journey Through Indian Architecture, Ch 4 The Role of the Judiciary in Our Society, Ch 5 Citizenship: Rights and Duties, Ch 6 Dynamics of Population, Ch 7 India's Urban Landscape, Ch 8 Cultural Currents: 13th to 17th Centuries. --- OLD NCERT Class 8 History — 'Our Pasts - III' (Hamare Atit - III / हमारे अतीत - III): Ch 1 How, When and Where, Ch 2 From Trade to Territory, Ch 3 Ruling the Countryside, Ch 4 Tribals, Dikus and the Vision of a Golden Age, Ch 5 When People Rebel (1857 and After), Ch 6 Colonialism and the City, Ch 7 Weavers, Iron Smelters and Factory Owners, Ch 8 Civilising the 'Native', Educating the Nation, Ch 9 Women, Caste and Reform, Ch 10 The Changing World of Visual Arts, Ch 11 The Making of the National Movement: 1870s–1947."
+    }
+  ]
+}

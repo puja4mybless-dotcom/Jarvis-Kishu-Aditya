@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S. — Advanced AI Assistant</title>
+  <link rel="stylesheet" href="/styles.css?v=7" />
+  <script>
+    window.__JARVIS_TOKEN__ = "{{JARVIS_SESSION_TOKEN}}";
+  </script>
+</head>
+<body>
+  <div class="hud-bg"></div>
+  <div class="hud-grid"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <h1 id="assistantTitle">J.A.R.V.I.S.</h1>
+          <p class="subtitle">Just A Rather Very Intelligent System · Local HUD</p>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <span class="pill" id="aiModePill" title="AI Knowledge Engine Mode">Local + Wiki + arXiv</span>
+        <span class="pill" id="clockPill">--:--:--</span>
+        <button class="icon-btn" id="repairTopBtn" title="Run Self-Repair &amp; Diagnostics">🔧 Repair</button>
+        <button class="icon-btn" id="voiceToggleBtn" title="Toggle Gemini TTS Auto-Speak">🔊 Puck ON</button>
+        <button class="icon-btn" id="stopSpeakBtn" title="Stop Speaking">⏹ Stop</button>
+        <button class="icon-btn" id="settingsBtn" title="Settings">⚙ Settings</button>
+        <button class="icon-btn danger" id="lockTopBtn" title="Lock Computer">🔒 Lock</button>
+      </div>
+    </header>
+
+    <!-- Main 3-column Layout -->
+    <main class="main-layout">
+      <!-- Left Sidebar: PC Control, Phone Dialer & Folders -->
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>⚡ Quick System Control</h2>
+          <div class="btn-grid-2">
+            <button class="action-btn danger" id="lockPcBtn">🔒 Lock PC</button>
+            <button class="action-btn" id="openChromeBtn">🌐 Chrome</button>
+            <button class="action-btn" id="openExplorerBtn">📁 Explorer</button>
+            <button class="action-btn" id="openSettingsWinBtn">⚙ Win Settings</button>
+            <button class="action-btn" id="openCalcBtn">🧮 Calculator</button>
+            <button class="action-btn" id="openNotepadBtn">📝 Notepad</button>
+            <button class="action-btn accent" id="autoRepairToggleBtn">🛡 Auto-Repair: ON</button>
+            <button class="action-btn" id="repairSideBtn">🔧 Self-Repair Now</button>
+          </div>
+          <p class="micro-note">For Windows security, unlocking requires your PIN, password, or Windows Hello.</p>
+        </section>
+
+        <section class="panel">
+          <h2>📞 Quick Dialer</h2>
+          <div class="dialer-row">
+            <input type="text" id="phoneInput" placeholder="+91 98765 43210" />
+          </div>
+          <div class="btn-grid-2" style="margin-top:8px;">
+            <button class="action-btn accent" id="callTelBtn">📞 Call (PC)</button>
+            <button class="action-btn" id="callWaBtn">💬 WhatsApp</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>🎨 Image Generator</h2>
+          <div class="dialer-row">
+            <input type="text" id="imgPromptInput" placeholder="e.g. ISRO rocket launching at sunset" />
+          </div>
+          <div class="btn-grid-2" style="margin-top:8px;">
+            <button class="action-btn accent" id="genImgBtn">✨ Generate</button>
+            <button class="action-btn" id="openImgFolderBtn">🖼 Open Folder</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>▶ YouTube Channel Search</h2>
+          <div class="dialer-row">
+            <input type="text" id="ytInput" placeholder="e.g. ISRO, NASA, Kurzgesagt" />
+          </div>
+          <div class="btn-grid-2" style="margin-top:8px;">
+            <button class="action-btn accent" id="ytChannelBtn">📺 Find Channel</button>
+            <button class="action-btn" id="ytVideoBtn">🔎 Search Videos</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>📂 Folders &amp; Drives</h2>
+          <div class="chip-grid" id="foldersList"></div>
+          <div class="chip-grid" id="drivesList" style="margin-top:8px;"></div>
+        </section>
+      </aside>
+
+      <!-- Center: Arc Reactor + Conversation -->
+      <section class="center-stage">
+        <div class="reactor-strip">
+          <canvas id="reactorCanvas" width="160" height="160"></canvas>
+          <div class="reactor-meta">
+            <div class="state-label" id="stateLabel">STANDBY — READY</div>
+            <div class="greeting" id="greetingText">Good day! How may I assist you?</div>
+            <div class="level-bar" role="tablist" aria-label="Knowledge level">
+              <button class="level-btn active" data-level="auto">Auto</button>
+              <button class="level-btn" data-level="nursery">Nursery</button>
+              <button class="level-btn" data-level="school">School (1–12)</button>
+              <button class="level-btn" data-level="ias">IAS / UPSC</button>
+              <button class="level-btn" data-level="space">Space Scientist</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-feed" id="chatFeed"></div>
+
+        <!-- Sample Prompts -->
+        <div class="quick-prompts">
+          <button class="prompt-chip" data-cmd="Tell me the rainbow colors for nursery">Nursery: Rainbow</button>
+          <button class="prompt-chip" data-cmd="Explain Fundamental Rights in Indian Constitution for IAS">IAS: Fundamental Rights</button>
+          <button class="prompt-chip" data-cmd="Explain the Tsiolkovsky rocket equation">Space: Rocket Equation</button>
+          <button class="prompt-chip" data-cmd="search ISRO on youtube">YouTube: ISRO</button>
+          <button class="prompt-chip" data-cmd="generate an image of a futuristic glowing blue Jarvis AI core in space">🎨 Draw: AI Core</button>
+          <button class="prompt-chip" data-cmd="open core google apps">Open Core Google</button>
+        </div>
+
+        <!-- Command Bar -->
+        <form class="command-bar" id="commandForm" autocomplete="off">
+          <button type="button" class="mic-btn" id="micBtn" title="Speak Command (Microphone)">🎤</button>
+          <input
+            type="text"
+            id="commandInput"
+            placeholder="Ask Nursery–IAS–Space questions, or say: 'open all google apps', 'search NASA on youtube', 'call 9876543210', 'lock pc'..."
+          />
+          <button type="submit" class="send-btn" id="sendBtn">EXECUTE</button>
+        </form>
+      </section>
+
+      <!-- Right Sidebar: Google Ecosystem -->
+      <aside class="sidebar">
+        <section class="panel ecosystem-panel">
+          <h2>🌍 Google Ecosystem</h2>
+          <div class="btn-grid-2" style="margin-bottom:10px;">
+            <button class="action-btn accent" id="openGoogleCoreBtn">🚀 Core Suite (8)</button>
+            <button class="action-btn" id="openGoogleAllBtn">🌌 Open All (24)</button>
+          </div>
+          <div class="google-grid" id="googleAppsGrid"></div>
+        </section>
+
+        <section class="panel">
+          <h2>🖥 System Telemetry</h2>
+          <div class="telemetry" id="telemetryBox">
+            <div><span>Host</span><strong id="hostName">--</strong></div>
+            <div><span>User</span><strong id="userNameEl">--</strong></div>
+            <div><span>OS</span><strong id="osName">--</strong></div>
+            <div><span>Browser</span><strong id="browserInfo">--</strong></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>⚙ J.A.R.V.I.S. Settings</h2>
+        <button class="icon-btn" id="closeSettingsBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Assistant Name</span>
+          <input type="text" id="cfgAssistantName" placeholder="J.A.R.V.I.S." />
+        </label>
+        <label class="field">
+          <span>Your Name</span>
+          <input type="text" id="cfgUserName" placeholder="Sir" />
+        </label>
+        <label class="field">
+          <span>Gemini API Key (Optional — unlocks full conversational AI)</span>
+          <input type="password" id="cfgGeminiKey" placeholder="Paste Gemini API key (leave blank to keep current)" />
+          <small id="cfgKeyStatus" class="micro-note">Not configured (using free offline + Wikipedia + arXiv engine).</small>
+        </label>
+        <label class="field">
+          <span>Gemini Model</span>
+          <select id="cfgGeminiModel">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast &amp; Reliable — Recommended)</option>
+            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Auto-latest Flash Lite)</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Fast)</option>
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview (Smart Preview)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Latest Flash — auto-fallback on 503)</option>
+            <option value="gemini-pro-latest">gemini-pro-latest (Deep Reasoning)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Default "Open Google Apps" Mode</span>
+          <select id="cfgGoogleMode">
+            <option value="core">Core Suite (8 essential apps)</option>
+            <option value="all">Full Ecosystem (all 24 apps)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Voice Engine</span>
+          <input type="text" value="Gemini TTS · gemini-3.8-flash-tts · Voice: Puck (EN / HI / Hinglish, Streaming)" disabled />
+          <small id="cfgTtsStatus" class="micro-note">Checking Gemini TTS service...</small>
+        </label>
+        <div class="modal-actions">
+          <button class="action-btn" id="testVoiceBtn" type="button">🔊 Test Puck Voice (EN + Hinglish)</button>
+          <button class="action-btn danger" id="clearKeyBtn" type="button">🗑 Clear API Key</button>
+          <button class="action-btn danger" id="shutdownBtn" type="button">⏻ Shutdown Server</button>
+          <button class="action-btn accent" id="saveSettingsBtn" type="button">💾 Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=7"></script>
+</body>
+</html>

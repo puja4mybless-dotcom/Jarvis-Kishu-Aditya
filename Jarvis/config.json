@@ -1,0 +1,8 @@
+﻿{
+    "defaultLevel":  "auto",
+    "assistantName":  "J.A.R.V.I.S.",
+    "geminiModel":  "gemini-flash-lite-latest",
+    "geminiApiKey":  "",
+    "googleEcosystemMode":  "core",
+    "userName":  "sir"
+}
