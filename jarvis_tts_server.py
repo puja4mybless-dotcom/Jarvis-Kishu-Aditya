@@ -101,6 +101,12 @@ def resolve_api_key(override_key: str | None = None) -> str:
     return ""
 
 
+def resolve_groq_key() -> str:
+    """Resolve GROQ_API_KEY from .env or environment variables."""
+    load_dotenv(dotenv_path=ENV_PATH, override=True)
+    return os.environ.get("GROQ_API_KEY", "").strip()
+
+
 def clean_text_for_speech(text: str) -> str:
     """Prepare assistant text for clean natural speech."""
     cleaned = re.sub(r"```[\s\S]*?```", " code block omitted ", text)
@@ -663,6 +669,81 @@ def fetch_google_news_rss(query: str, max_items: int = 6) -> list[dict]:
     return items
 
 
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL = "llama-3.3-70b-versatile"
+
+
+def ask_groq(
+    query: str,
+    groq_key: str,
+    system: str = "",
+    history: list | None = None,
+    news_items: list[dict] | None = None,
+) -> dict:
+    """Fallback to Groq AI (Llama 3.3 70B) using OpenAI-compatible chat completions."""
+    now = datetime.now().astimezone().strftime("%A, %d %B %Y, %H:%M %Z")
+    base_persona = (
+        "You are J.A.R.V.I.S., a smart, concise, polite, and helpful AI assistant. "
+        "Respond naturally in the user's language (English, Hindi, or Hinglish). "
+        f"The user's local date and time is {now}."
+    )
+    sys_msg = f"{base_persona}\n{system}".strip() if system else base_persona
+
+    messages = [{"role": "system", "content": sys_msg}]
+    for h in (history or [])[-6:]:
+        if isinstance(h, dict) and h.get("text"):
+            role = "assistant" if h.get("role") in ("model", "assistant") else "user"
+            messages.append({"role": role, "content": str(h["text"])})
+
+    user_content = query
+    refs = []
+    grounded = False
+    if news_items:
+        headlines_block = "\n".join(
+            f"- {it['title']}" + (f" ({it['published']})" if it.get("published") else "")
+            for it in news_items
+        )
+        user_content = (
+            f"User question: {query}\n\n"
+            f"Live headlines from Google News RSS:\n{headlines_block}\n\n"
+            "Answer clearly and concisely using these live headlines."
+        )
+        refs = [{"title": it["title"], "url": it["url"]} for it in news_items[:5]]
+        grounded = True
+
+    messages.append({"role": "user", "content": user_content})
+
+    resp = requests.post(
+        GROQ_API_URL,
+        headers={
+            "Authorization": f"Bearer {groq_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": GROQ_MODEL,
+            "messages": messages,
+            "temperature": 0.6,
+            "max_tokens": 1024,
+        },
+        timeout=25,
+    )
+    if resp.status_code != 200:
+        raise RuntimeError(f"Groq HTTP {resp.status_code}: {resp.text[:180]}")
+
+    payload = resp.json()
+    choices = payload.get("choices") or []
+    text = (choices[0].get("message", {}).get("content", "") if choices else "").strip()
+    if not text:
+        raise RuntimeError("Groq returned an empty response.")
+    return {
+        "ok": True,
+        "text": text,
+        "model": f"Groq ({GROQ_MODEL} Fallback)",
+        "grounded": grounded,
+        "references": refs,
+    }
+
+
 def ask_with_search(query: str, api_key: str, system: str = "", history: list | None = None) -> dict:
     """
     Answer a real-time question with:
@@ -754,6 +835,14 @@ def ask_with_search(query: str, api_key: str, system: str = "", history: list | 
                     }
             except Exception as exc:
                 errors.append(f"rss_sum({model}): {str(exc)[:120]}")
+
+    # Tier 3: Automatic Groq AI (Llama 3.3 70B) fallback when Gemini hits 429 or fails
+    groq_key = resolve_groq_key()
+    if groq_key:
+        try:
+            return ask_groq(query, groq_key, system=system, history=history, news_items=news_items or None)
+        except Exception as exc:
+            errors.append(f"groq: {str(exc)[:140]}")
 
     joined = " | ".join(errors)
     if "429" in joined or "RESOURCE_EXHAUSTED" in joined:
@@ -1117,38 +1206,70 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     self._send_json(502, {"ok": False, "error": str(exc)})
                 return
 
-            if req_path in ("/ask", "/api/ask"):
+            if req_path == "/api/verify-password":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                try:
+                    data = json.loads((self.rfile.read(length) if length > 0 else b"{}").decode("utf-8"))
+                except Exception:
+                    data = {}
+                load_dotenv(dotenv_path=ENV_PATH, override=True)
+                expected = os.environ.get("JARVIS_PASSWORD", "").strip()
+                if not expected:
+                    self._send_json(200, {"ok": True, "required": False, "verified": True})
+                else:
+                    given = str(data.get("password", ""))
+                    import hmac
+                    ok = hmac.compare_digest(given, expected)
+                    self._send_json(200 if ok else 401, {"ok": ok, "required": True, "verified": ok})
+                return
+
+            if req_path in ("/ask", "/api/ask", "/api/chat"):
                 try:
                     length = int(self.headers.get("Content-Length", "0") or 0)
                     data = json.loads(self.rfile.read(length).decode("utf-8"))
-                    query = str(data.get("query", "")).strip()
+                    query = str(data.get("query") or data.get("message") or data.get("prompt") or "").strip()
                     if not query:
                         self._send_json(400, {"ok": False, "error": "Missing query."})
                         return
 
-                    # Offline calculator never needs Gemini quota
+                    # Offline calculator never needs Gemini or Groq quota
                     math_ans = try_offline_math(query)
                     if math_ans:
-                        if req_path == "/api/ask":
-                            self._send_json(200, {"ok": True, "answer": math_ans, "source": "Built-in Calculator", "usedGemini": False, "references": []})
+                        if req_path in ("/api/ask", "/api/chat"):
+                            self._send_json(200, {"ok": True, "reply": math_ans, "answer": math_ans, "source": "Built-in Calculator", "usedGemini": False, "references": []})
                         else:
                             self._send_json(200, {"ok": True, "text": math_ans, "model": "Built-in Calculator", "grounded": False, "references": []})
                         return
 
                     api_key = resolve_api_key(data.get("apiKey"))
-                    if not api_key:
-                        self._send_json(400, {"ok": False, "error": "Missing GEMINI_API_KEY."})
+                    groq_key = resolve_groq_key()
+                    if not api_key and not groq_key:
+                        self._send_json(400, {"ok": False, "error": "Missing GEMINI_API_KEY and GROQ_API_KEY."})
                         return
-                    res = ask_with_search(query, api_key, str(data.get("system", "")), data.get("history"))
-                    if req_path == "/api/ask":
-                        self._send_json(200, {"ok": True, "answer": res["text"], "source": res["model"], "usedGemini": True, "references": res.get("references", [])})
+
+                    res = None
+                    last_exc = None
+                    if api_key:
+                        try:
+                            res = ask_with_search(query, api_key, str(data.get("system", "")), data.get("history"))
+                        except Exception as exc:
+                            last_exc = exc
+
+                    if res is None and groq_key:
+                        res = ask_groq(query, groq_key, str(data.get("system", "")), data.get("history"))
+
+                    if res is None:
+                        raise last_exc or RuntimeError(QUOTA_FRIENDLY_MSG)
+
+                    if req_path in ("/api/ask", "/api/chat"):
+                        self._send_json(200, {"ok": True, "reply": res["text"], "answer": res["text"], "source": res["model"], "usedGemini": "Groq" not in res["model"], "references": res.get("references", [])})
                     else:
                         self._send_json(200, res)
                 except Exception as exc:
                     err_msg = str(exc)
                     if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg or "free quota limit" in err_msg.lower():
-                        if req_path == "/api/ask":
-                            self._send_json(200, {"ok": True, "answer": QUOTA_FRIENDLY_MSG, "source": "Gemini Quota Notice", "usedGemini": False, "references": []})
+                        if req_path in ("/api/ask", "/api/chat"):
+                            self._send_json(200, {"ok": True, "reply": QUOTA_FRIENDLY_MSG, "answer": QUOTA_FRIENDLY_MSG, "source": "Quota Notice", "usedGemini": False, "references": []})
                         else:
                             self._send_json(429, {"ok": False, "error": QUOTA_FRIENDLY_MSG})
                     else:

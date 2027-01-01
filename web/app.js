@@ -1383,20 +1383,22 @@
       return;
     }
 
-    // Otherwise -> Ask AI (Nursery -> School -> IAS/UPSC -> Space Scientist)
+    // Otherwise -> Ask AI via unified /api/chat endpoint (Gemini -> Groq Llama 3.3 fallback)
     setMode("thinking");
     try {
-      const res = await apiPost("/api/ask", {
+      const res = await apiPost("/api/chat", {
         query: text,
+        message: text,
         level: state.level,
         history: state.history.slice(-6),
       });
       setMode("idle");
-      if (res.ok) {
+      const replyText = res.reply || res.answer;
+      if (res.ok && replyText) {
         state.history.push({ role: "user", text });
-        state.history.push({ role: "model", text: res.answer });
-        addMessage("jarvis", res.answer, res.source || "AI Engine", { references: res.references || [] });
-        speakText(res.answer);
+        state.history.push({ role: "model", text: replyText });
+        addMessage("jarvis", replyText, res.source || "AI Engine", { references: res.references || [] });
+        speakText(replyText);
       } else {
         addMessage("jarvis", res.error || "Something went wrong answering that.", "Error");
       }
