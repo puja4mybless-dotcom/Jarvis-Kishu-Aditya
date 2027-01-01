@@ -670,7 +670,32 @@ def fetch_google_news_rss(query: str, max_items: int = 6) -> list[dict]:
 
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
+GROQ_MODELS = [
+    "llama-3.1-8b-instant",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3-32b",
+    "llama-3.3-70b-versatile",
+]
+
+
+def _discover_groq_chat_models(groq_key: str) -> list[str]:
+    """Query Groq /v1/models dynamically and return non-whisper/non-guard chat model IDs."""
+    r = requests.get(
+        GROQ_MODELS_URL,
+        headers={"Authorization": f"Bearer {groq_key}"},
+        timeout=10,
+    )
+    if r.status_code != 200:
+        return []
+    data = r.json().get("data") or []
+    skip_tokens = ("whisper", "tts", "guard", "safeguard", "embed", "orpheus")
+    found = []
+    for item in data:
+        mid = str(item.get("id", "")).strip()
+        if mid and not any(tok in mid.lower() for tok in skip_tokens):
+            found.append(mid)
+    return found
 
 
 def ask_groq(
@@ -680,7 +705,7 @@ def ask_groq(
     history: list | None = None,
     news_items: list[dict] | None = None,
 ) -> dict:
-    """Fallback to Groq AI (Llama 3.3 70B) using OpenAI-compatible chat completions."""
+    """Fallback to Groq AI across active models (with dynamic /v1/models discovery on 404)."""
     now = datetime.now().astimezone().strftime("%A, %d %B %Y, %H:%M %Z")
     base_persona = (
         "You are J.A.R.V.I.S., a smart, concise, polite, and helpful AI assistant. "
@@ -713,35 +738,66 @@ def ask_groq(
 
     messages.append({"role": "user", "content": user_content})
 
-    resp = requests.post(
-        GROQ_API_URL,
-        headers={
-            "Authorization": f"Bearer {groq_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": GROQ_MODEL,
-            "messages": messages,
-            "temperature": 0.6,
-            "max_tokens": 1024,
-        },
-        timeout=25,
-    )
-    if resp.status_code != 200:
-        raise RuntimeError(f"Groq HTTP {resp.status_code}: {resp.text[:180]}")
+    def _call_model(model_id: str) -> str:
+        resp = requests.post(
+            GROQ_API_URL,
+            headers={
+                "Authorization": f"Bearer {groq_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model_id,
+                "messages": messages,
+                "temperature": 0.6,
+                "max_tokens": 1024,
+            },
+            timeout=25,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Groq HTTP {resp.status_code} ({model_id}): {resp.text[:180]}")
+        payload = resp.json()
+        choices = payload.get("choices") or []
+        text = (choices[0].get("message", {}).get("content", "") if choices else "").strip()
+        if not text:
+            raise RuntimeError(f"Groq ({model_id}) returned an empty response.")
+        return text
 
-    payload = resp.json()
-    choices = payload.get("choices") or []
-    text = (choices[0].get("message", {}).get("content", "") if choices else "").strip()
-    if not text:
-        raise RuntimeError("Groq returned an empty response.")
-    return {
-        "ok": True,
-        "text": text,
-        "model": f"Groq ({GROQ_MODEL} Fallback)",
-        "grounded": grounded,
-        "references": refs,
-    }
+    errors = []
+    saw_not_found = False
+    for model_id in GROQ_MODELS:
+        try:
+            text = _call_model(model_id)
+            return {
+                "ok": True,
+                "text": text,
+                "model": f"Groq ({model_id} Fallback)",
+                "grounded": grounded,
+                "references": refs,
+            }
+        except Exception as exc:
+            msg = str(exc)
+            errors.append(msg)
+            if "404" in msg or "model_not_found" in msg:
+                saw_not_found = True
+
+    # Dynamic discovery if preset models returned 404 model_not_found
+    if saw_not_found:
+        for model_id in _discover_groq_chat_models(groq_key):
+            if model_id in GROQ_MODELS:
+                continue
+            try:
+                text = _call_model(model_id)
+                return {
+                    "ok": True,
+                    "text": text,
+                    "model": f"Groq ({model_id} Fallback)",
+                    "grounded": grounded,
+                    "references": refs,
+                }
+            except Exception as exc:
+                errors.append(str(exc))
+
+    raise RuntimeError(" | ".join(errors[-3:]))
 
 
 def ask_with_search(query: str, api_key: str, system: str = "", history: list | None = None) -> dict:
