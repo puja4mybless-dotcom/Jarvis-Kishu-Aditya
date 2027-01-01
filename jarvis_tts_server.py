@@ -44,6 +44,7 @@ from google.genai import types
 import requests
 
 BASE_DIR = Path(__file__).resolve().parent
+WEB_DIR = BASE_DIR / "web"
 ENV_PATH = BASE_DIR / ".env"
 CONFIG_PATH = BASE_DIR / "config.json"
 COOLDOWN_PATH = BASE_DIR / ".tts_cooldowns.json"
@@ -891,13 +892,41 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
             self.wfile.write(body)
             self.wfile.flush()
 
+        def _send_bytes(self, code: int, content_type: str, body: bytes, cache_control: str = "no-store"):
+            self.send_response(code)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Cache-Control", cache_control)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            self.wfile.flush()
+
+        def _mime_for(self, ext: str) -> str:
+            return {
+                ".html": "text/html; charset=utf-8",
+                ".css": "text/css; charset=utf-8",
+                ".js": "application/javascript; charset=utf-8",
+                ".json": "application/json; charset=utf-8",
+                ".svg": "image/svg+xml",
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".webp": "image/webp",
+                ".ico": "image/x-icon",
+            }.get(ext.lower(), "application/octet-stream")
+
         def _authorized(self) -> bool:
             if not session_token:
                 return True
-            return self.headers.get("X-TTS-Token", "") == session_token
+            return (
+                self.headers.get("X-TTS-Token", "") == session_token
+                or self.headers.get("X-Jarvis-Token", "") == session_token
+            )
 
         def do_GET(self):
-            if self.path == "/health":
+            req_path = self.path.split("?", 1)[0]
+
+            if req_path in ("/health", "/api/tts/health"):
                 key = resolve_api_key()
                 active = TTS.get_active_models()
                 self._send_json(
@@ -921,26 +950,111 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     },
                 )
                 return
+
+            if req_path == "/api/status":
+                key = resolve_api_key()
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "assistantName": "J.A.R.V.I.S.",
+                        "userName": "Sir",
+                        "os": sys.platform,
+                        "computerName": os.environ.get("RENDER_SERVICE_NAME", "jarvis-cloud"),
+                        "hasGeminiKey": bool(key),
+                        "envFilePresent": ENV_PATH.exists(),
+                        "ttsModel": TTS_MODELS[0],
+                        "ttsVoice": TTS_VOICE,
+                        "ttsServiceReady": True,
+                        "geminiModel": "gemini-3.5-flash-lite",
+                        "defaultLevel": "auto",
+                        "googleEcosystemMode": "core",
+                        "chromeAvailable": False,
+                        "googleApps": [],
+                        "quickFolders": [],
+                        "drives": [],
+                    },
+                )
+                return
+
+            if req_path == "/favicon.ico":
+                self.send_response(204)
+                self.end_headers()
+                return
+
+            if req_path.startswith("/generated_images/"):
+                fname = req_path[len("/generated_images/") :]
+                if not re.match(r"^[a-zA-Z0-9_\-\.]+\.(png|jpg|jpeg|webp)$", fname):
+                    self._send_json(400, {"ok": False, "error": "Invalid image filename"})
+                    return
+                img_path = IMAGE_DIR / fname
+                if not img_path.is_file():
+                    self._send_json(404, {"ok": False, "error": "Image not found"})
+                    return
+                self._send_bytes(200, self._mime_for(img_path.suffix), img_path.read_bytes(), "public, max-age=86400")
+                return
+
+            # Serve web/ frontend static files on / and /<asset>
+            if not req_path.startswith("/api/"):
+                rel = "index.html" if req_path in ("/", "") else req_path.lstrip("/")
+                if ".." in rel or "\\" in rel:
+                    self._send_json(400, {"ok": False, "error": "Invalid path"})
+                    return
+                target = (WEB_DIR / rel).resolve()
+                try:
+                    target.relative_to(WEB_DIR.resolve())
+                except ValueError:
+                    self._send_json(403, {"ok": False, "error": "Forbidden"})
+                    return
+                if not target.is_file():
+                    self._send_json(404, {"ok": False, "error": "Not found"})
+                    return
+                if rel == "index.html":
+                    html = target.read_text(encoding="utf-8").replace("{{JARVIS_SESSION_TOKEN}}", session_token)
+                    self._send_bytes(200, "text/html; charset=utf-8", html.encode("utf-8"))
+                else:
+                    self._send_bytes(200, self._mime_for(target.suffix), target.read_bytes())
+                return
+
             self._send_json(404, {"ok": False, "error": "Not found"})
 
         def do_POST(self):
+            req_path = self.path.split("?", 1)[0]
             if not self._authorized():
                 self._send_json(403, {"ok": False, "error": "Forbidden"})
                 return
 
-            if self.path == "/shutdown":
+            if req_path == "/shutdown":
                 self._send_json(200, {"ok": True, "message": "TTS server stopping."})
                 shutdown_event.set()
                 return
 
-            if self.path in ("/vision", "/gesture"):
+            if req_path == "/api/action":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                try:
+                    data = json.loads((self.rfile.read(length) if length > 0 else b"{}").decode("utf-8"))
+                except Exception:
+                    self._send_json(400, {"ok": False, "error": "Invalid JSON body."})
+                    return
+                action = str(data.get("action", "")).lower().strip()
+                if action == "open_map":
+                    mode = str(data.get("mode", "search")).lower().strip()
+                    query = str(data.get("query", "")).strip()
+                    if mode not in ("gps", "route", "search", "satellite", "dark", "track", "stop_track", "speed", "roads"):
+                        mode = "search"
+                    self._send_json(200, {"ok": True, "action": "OPEN_MAP", "mode": mode, "query": query, "message": f"Map mode: {mode}"})
+                    return
+                self._send_json(400, {"ok": False, "error": f"Action '{action}' requires local Windows host."})
+                return
+
+            if req_path in ("/vision", "/gesture"):
                 try:
                     length = int(self.headers.get("Content-Length", "0") or 0)
                     if length > 8_000_000:
                         self._send_json(413, {"ok": False, "error": "Image too large."})
                         return
                     data = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-                    if self.path == "/gesture":
+                    if req_path == "/gesture":
                         enabled = data.get("enabled")
                         self._send_json(200, GESTURES.status() if enabled is None else GESTURES.set(bool(enabled)))
                         return
@@ -953,7 +1067,7 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     self._send_json(502, {"ok": False, "error": str(exc)})
                 return
 
-            if self.path == "/ask":
+            if req_path in ("/ask", "/api/ask"):
                 try:
                     length = int(self.headers.get("Content-Length", "0") or 0)
                     data = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -962,12 +1076,16 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     if not query or not api_key:
                         self._send_json(400, {"ok": False, "error": "Missing query or GEMINI_API_KEY."})
                         return
-                    self._send_json(200, ask_with_search(query, api_key, str(data.get("system", "")), data.get("history")))
+                    res = ask_with_search(query, api_key, str(data.get("system", "")), data.get("history"))
+                    if req_path == "/api/ask":
+                        self._send_json(200, {"ok": True, "answer": res["text"], "source": res["model"], "usedGemini": True, "references": res.get("references", [])})
+                    else:
+                        self._send_json(200, res)
                 except Exception as exc:
                     self._send_json(502, {"ok": False, "error": str(exc)})
                 return
 
-            if self.path == "/generate-image":
+            if req_path in ("/generate-image", "/api/image/generate"):
                 length = int(self.headers.get("Content-Length", "0") or 0)
                 raw_body = self.rfile.read(length) if length > 0 else b"{}"
                 try:
@@ -990,7 +1108,7 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     self._send_json(500, {"ok": False, "error": f"Image generation failed: {exc}"})
                 return
 
-            if self.path != "/stream":
+            if req_path not in ("/stream", "/api/tts/stream"):
                 self._send_json(404, {"ok": False, "error": "Not found"})
                 return
 
@@ -1102,8 +1220,10 @@ def run_cli_test(text: str, out_path: Path, play: bool = False, force_edge: bool
 
 
 def main():
+    default_port = int(os.environ.get("PORT", 8765))
     parser = argparse.ArgumentParser(description="Jarvis Bulletproof TTS Streaming Service")
-    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--host", type=str, default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=default_port)
     parser.add_argument("--token", type=str, default="")
     parser.add_argument("--test", type=str, default="", help="Synthesize test text and exit")
     parser.add_argument("--out", type=str, default="test_puck.wav", help="Output file for --test")
@@ -1130,9 +1250,10 @@ def main():
         sys.exit(run_cli_test(args.test, Path(args.out), play=args.play, force_edge=args.force_edge))
 
     shutdown_event = threading.Event()
-    server = ThreadedHTTPServer(("127.0.0.1", args.port), make_handler(args.token, shutdown_event))
+    port = args.port
+    server = ThreadedHTTPServer((args.host, port), make_handler(args.token, shutdown_event))
     print(
-        f"Jarvis Gemini TTS server online on http://127.0.0.1:{args.port} "
+        f"Jarvis server online on http://{args.host}:{port} "
         f"(primary={TTS_MODELS[0]}, voice={TTS_VOICE}, puck_only=True)",
         flush=True,
     )
