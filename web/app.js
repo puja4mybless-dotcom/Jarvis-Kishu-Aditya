@@ -662,6 +662,7 @@
     const panel = $("jarvisMapPanel");
     if (!panel) return false;
     panel.classList.remove("hidden");
+    window.jarvisGlobe?.hide(); // every map action returns to the flat map
 
     if (typeof L === "undefined") {
       addMessage("jarvis", "Map library (Leaflet.js) could not load. Please check your internet connection.", "Tactical Map");
@@ -671,10 +672,14 @@
     if (!state.map) {
       const mapEl = $("jarvisMap");
       if (mapEl) mapEl.classList.toggle("dark-mode", state.mapLayerMode === "dark");
-      state.map = L.map("jarvisMap", { zoomControl: true, maxZoom: 21 }).setView([20.5937, 78.9629], 5);
+      state.map = L.map("jarvisMap", {
+        zoomControl: true, maxZoom: 21, minZoom: 3, maxBounds: [[-90, -180], [90, 180]], maxBoundsViscosity: 1.0,
+      }).setView([20.5937, 78.9629], 5);
+      window.jarvisGlobe?.attach(state.map);
 
       state.darkTileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap contributors",
+        noWrap: true,
         maxNativeZoom: 19,
         maxZoom: 21,
       });
@@ -683,6 +688,7 @@
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         {
           attribution: "Tiles &copy; Esri",
+          noWrap: true,
           maxNativeZoom: 18,
           maxZoom: 21,
           className: "jarvis-sat-tiles",
@@ -691,6 +697,7 @@
       const esriRoads = L.tileLayer(
         "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
         {
+          noWrap: true,
           maxNativeZoom: 18,
           maxZoom: 21,
           opacity: 0.9,
@@ -699,6 +706,7 @@
       const esriLabels = L.tileLayer(
         "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
         {
+          noWrap: true,
           maxNativeZoom: 18,
           maxZoom: 21,
           opacity: 0.95,
@@ -715,6 +723,7 @@
       // Free high-detail transportation & transit overlay (memomaps.de)
       state.roadsOverlayLayer = L.tileLayer("https://tile.memomaps.de/tilegen/{z}/{x}/{y}.png", {
         attribution: "&copy; MeMoMaps &copy; OpenStreetMap",
+        noWrap: true,
         maxNativeZoom: 18,
         maxZoom: 21,
         opacity: 0.65,
@@ -1233,10 +1242,16 @@
 
   // --- Natural Language Command Router ---
   window.jarvisUI = { speakText, addMessage };
+  window.jarvisOpenMap = showMapPanel;
 
   async function handleCommand(raw) {
     const text = raw.trim();
     if (!text) return;
+    if (window.jarvisGlobe && /3d (earth|globe)|globe view|earth view|थ्री ?डी|ग्लोब/i.test(text)) {
+      window.jarvisGlobe.show();
+      return;
+    }
+
     if (window.jarvisVision && /vision camera|open camera|camera kholo|ye kya (cheez )?hai|iske ba+re m(e|ei)n|what is this\??$|कैमरा|यह क्या|ये क्या/i.test(text)) {
       window.jarvisVision(text);
       return;
