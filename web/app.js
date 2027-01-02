@@ -1232,9 +1232,15 @@
   }
 
   // --- Natural Language Command Router ---
+  window.jarvisUI = { speakText, addMessage };
+
   async function handleCommand(raw) {
     const text = raw.trim();
     if (!text) return;
+    if (window.jarvisVision && /vision camera|open camera|camera kholo|ye kya (cheez )?hai|iske ba+re m(e|ei)n|what is this\??$|कैमरा|यह क्या|ये क्या/i.test(text)) {
+      window.jarvisVision(text);
+      return;
+    }
     ensureAudioContext(); // Unlock audio playback on user gesture
     addMessage("user", text);
     commandInput.value = "";

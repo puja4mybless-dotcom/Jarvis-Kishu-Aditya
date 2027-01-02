@@ -23,6 +23,7 @@ CLI test mode:
 import argparse
 import asyncio
 import base64
+import hmac
 from collections import OrderedDict
 import http.server
 import json
@@ -939,6 +940,93 @@ def ask_with_image(image_b64: str, question: str, api_key: str) -> dict:
     raise RuntimeError(" | ".join(errors))
 
 
+# ---- Unlock tokens and camera AI ----
+def _sign(text: str) -> str:
+    return hmac.new(os.environ.get("JARVIS_PASSWORD", "").strip().encode(), text.encode(), "sha256").hexdigest()
+
+
+def make_unlock() -> str:
+    exp = str(int(time.time()) + 12 * 3600)
+    return f"{exp}.{_sign('unlock:' + exp)}"
+
+
+def is_unlocked(cookie: str) -> bool:
+    m = re.search(r"jv=(\d+)\.([0-9a-f]{64})", cookie or "")
+    return bool(m and int(m[1]) > time.time() and hmac.compare_digest(m[2], _sign("unlock:" + m[1])))
+
+
+_FAILS: list = []
+
+
+def too_many_fails() -> bool:
+    _FAILS[:] = [t for t in _FAILS if time.time() - t < 300]
+    return len(_FAILS) >= 8
+
+
+def see(images: list, prompt: str) -> tuple:
+    """Gemini Vision first, Groq Vision as fallback. Returns (text, model)."""
+    errors, key, groq = [], resolve_api_key(), resolve_groq_key()
+    if key:
+        client = genai.Client(api_key=key, http_options={"api_version": "v1beta", "timeout": 30000})
+        parts = [types.Part.from_bytes(data=base64.b64decode(i.split(",")[-1]), mime_type="image/jpeg") for i in images]
+        for model in VISION_MODELS:
+            try:
+                text = client.models.generate_content(model=model, contents=parts + [prompt]).text
+                if text:
+                    return text.strip(), model
+            except Exception as exc:
+                errors.append(f"{model}: {str(exc)[:120]}")
+    if groq:
+        try:
+            found = [m for m in _discover_groq_chat_models(groq) if re.search("llama-4|vision|-vl|qwen3.6", m, re.I)]
+        except Exception:
+            found = []
+        content = [{"type": "text", "text": prompt}] + [
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + i.split(",")[-1]}} for i in images]
+        for model in found or ["meta-llama/llama-4-scout-17b-16e-instruct"]:
+            try:
+                r = requests.post(GROQ_API_URL, headers={"Authorization": f"Bearer {groq}"}, timeout=30,
+                                  json={"model": model, "messages": [{"role": "user", "content": content}]})
+                r.raise_for_status()
+                return r.json()["choices"][0]["message"]["content"].strip(), f"Groq {model}"
+            except Exception as exc:
+                errors.append(f"{model}: {str(exc)[:120]}")
+    raise RuntimeError(" | ".join(errors) or "No GEMINI_API_KEY or GROQ_API_KEY.")
+
+
+def camera_api(path: str, data: dict, cookie: str) -> tuple:
+    if path == "/api/vision":
+        prompt = ("Reply in Hinglish with three headings: 1. Exact Name, 2. Function (what it does), "
+                  "3. Visible Components and Details. Identify objects, circuit boards, parts and tools. "
+                  "Say when unsure. Do not identify people. Question: " + str(data.get("prompt") or "Ye kya hai?"))
+        text, model = see([data["image"]], prompt)
+        return 200, {"ok": True, "text": text, "model": model}
+    if not os.environ.get("JARVIS_PASSWORD", "").strip():
+        return 400, {"ok": False, "error": "Set JARVIS_PASSWORD to use face unlock."}
+    if path == "/api/register-face":
+        if not is_unlocked(cookie):
+            return 401, {"ok": False, "error": "Unlock with the password first."}
+        return 200, {"ok": True, "signature": _sign("face:" + data["master_image"])}
+    if too_many_fails():
+        return 429, {"ok": False, "error": "Too many attempts. Wait 5 minutes."}
+    # Only a photo registered after a password unlock carries a valid signature
+    if not hmac.compare_digest(str(data.get("signature", "")), _sign("face:" + data["master_image"])):
+        return 401, {"ok": False, "error": "Register your Master Face again."}
+    text, _ = see([data["master_image"], data["live_image"]],
+                  "The device owner consented to unlock their own app with their face. Image 1 is the owner's "
+                  "reference photo, image 2 is the live camera. Same person? Be strict; no clear face means false. "
+                  'Reply with JSON only: {"match": true or false, "confidence": 0-100, "reason": "short"}')
+    try:
+        out = json.loads(re.search(r"\{.*\}", text, re.S)[0])
+        match = out["match"] is True and float(out["confidence"]) >= 80
+    except Exception:
+        return 502, {"ok": False, "error": "The AI would not compare the faces. Use the password."}
+    if not match:
+        _FAILS.append(time.time())
+    return 200, {"ok": True, "match": match, "confidence": out["confidence"], "reason": out.get("reason", ""),
+                 "unlock": make_unlock() if match else ""}
+
+
 def classify_hand(lm) -> str:
     """Return pinch, point, palm, thumb_up, thumb_down or none from 21 hand landmarks."""
     def dist(a, b):
@@ -1247,6 +1335,28 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                 self._send_json(403, {"ok": False, "error": "Forbidden"})
                 return
 
+            if os.environ.get("JARVIS_PASSWORD", "").strip() and req_path not in ("/api/verify-password", "/api/verify-face"):
+                # The lock is enforced here too; the desktop app on this PC is exempt
+                local = sys.platform == "win32" and self.client_address[0] == "127.0.0.1" and self.headers.get(
+                    "Host", "").split(":")[0] in ("127.0.0.1", "localhost")
+                if not local and not is_unlocked(self.headers.get("Cookie", "")):
+                    self.close_connection = True
+                    self._send_json(401, {"ok": False, "error": "Jarvis is locked. Reload and unlock."})
+                    return
+
+            if req_path in ("/api/vision", "/api/verify-face", "/api/register-face"):
+                try:
+                    length = int(self.headers.get("Content-Length", "0") or 0)
+                    if length > 8_000_000:
+                        self.close_connection = True
+                        self._send_json(413, {"ok": False, "error": "Image too large."})
+                        return
+                    code, out = camera_api(req_path, json.loads(self.rfile.read(length)), self.headers.get("Cookie", ""))
+                    self._send_json(code, out)
+                except Exception as exc:
+                    self._send_json(502, {"ok": False, "error": str(exc)[:400]})
+                return
+
             if req_path == "/shutdown":
                 self._send_json(200, {"ok": True, "message": "TTS server stopping."})
                 shutdown_event.set()
@@ -1379,9 +1489,11 @@ def make_handler(session_token: str, shutdown_event: threading.Event):
                     self._send_json(200, {"ok": True, "required": False, "verified": True})
                 else:
                     given = str(data.get("password", ""))
-                    import hmac
-                    ok = hmac.compare_digest(given, expected)
-                    self._send_json(200 if ok else 401, {"ok": ok, "required": True, "verified": ok})
+                    ok = not too_many_fails() and hmac.compare_digest(given.encode(), expected.encode())
+                    if not ok:
+                        _FAILS.append(time.time())
+                    self._send_json(200 if ok else 401, {"ok": ok, "required": True, "verified": ok,
+                                                         "unlock": make_unlock() if ok else ""})
                 return
 
             if req_path in ("/ask", "/api/ask", "/api/chat"):

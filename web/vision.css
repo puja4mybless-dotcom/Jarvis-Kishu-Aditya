@@ -1,0 +1,37 @@
+#biometric-gate, #vision-hud { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; overflow-y: auto; background: #040914; color: #00f3ff; text-align: center; }
+#biometric-gate { z-index: 5000; transition: opacity .6s; }
+#vision-hud { z-index: 4000; }
+#vision-hud.hidden, #biometric-gate .hidden { display: none; }
+#biometric-gate.open { opacity: 0; pointer-events: none; }
+.scan-ring { position: relative; width: min(70vw, 300px); aspect-ratio: 1; flex-shrink: 0; border: 2px solid #00f3ff; border-radius: 50%; overflow: hidden; box-shadow: 0 0 30px #00f3ff66; }
+.scan-ring video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.scan-ring svg { position: absolute; inset: 0; fill: none; stroke: #00f3ff; stroke-width: .4; opacity: .8; }
+.scan-ring i { position: absolute; left: 0; right: 0; height: 2px; background: #00f3ff; box-shadow: 0 0 12px #00f3ff; animation: sweep 2s linear infinite alternate; }
+@keyframes sweep { from { top: 5%; } to { top: 95%; } }
+.ecg { width: 240px; flex-shrink: 0; fill: none; stroke: #00f3ff; stroke-width: 1.5; stroke-dasharray: 300; animation: ecg 1.6s linear infinite; }
+@keyframes ecg { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+#biometric-gate.denied, #biometric-gate.denied * { color: #ff0055; border-color: #ff0055; stroke: #ff0055; }
+#biometric-gate.granted .scan-ring { border-color: #34d399; box-shadow: 0 0 40px #34d399; }
+.gate-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.gate-row input { padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #00f3ff; background: #030b17; color: #fff; }
+.vision-view { position: relative; width: 100%; max-width: 720px; flex: 1; min-height: 40dvh; border: 2px solid transparent; background:
+  linear-gradient(#00f3ff,#00f3ff) top left/40px 3px, linear-gradient(#00f3ff,#00f3ff) top left/3px 40px,
+  linear-gradient(#00f3ff,#00f3ff) top right/40px 3px, linear-gradient(#00f3ff,#00f3ff) top right/3px 40px,
+  linear-gradient(#00f3ff,#00f3ff) bottom left/40px 3px, linear-gradient(#00f3ff,#00f3ff) bottom left/3px 40px,
+  linear-gradient(#00f3ff,#00f3ff) bottom right/40px 3px, linear-gradient(#00f3ff,#00f3ff) bottom right/3px 40px; background-repeat: no-repeat; }
+.vision-view video { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; }
+.cross { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 48px; opacity: .8; }
+#visionResult { width: 100%; max-width: 720px; max-height: 30dvh; overflow-y: auto; white-space: pre-wrap; text-align: left; color: #e6f6ff; }
+
+/* Lock screen micro-labels */
+#gateTitle::after, .scan-ring::after, #biometric-gate::before {
+  display: block; width: max-content; max-width: 100%; padding: 2px 6px;
+  font: 600 10px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 1.5px; text-transform: uppercase; text-shadow: 0 0 6px currentColor;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 3px;
+}
+#gateTitle::after { content: "[ LIVE AI FACE VERIFICATION ]"; margin: 8px auto 0; }
+.scan-ring::after { content: "[ HUD VISUAL ]"; position: absolute; top: 53%; left: 50%; transform: translateX(-50%); background: #040914aa; opacity: .75; pointer-events: none; }
+#biometric-gate::before { content: "[ SIMULATED VITAL TELEMETRY ]"; order: 1; flex-shrink: 0; }
+/* Keep the badge directly above the ECG: title and ring first, then badge, then the rest */
+#biometric-gate > :nth-child(n+3) { order: 2; }

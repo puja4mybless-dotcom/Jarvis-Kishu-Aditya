@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" crossorigin="" />
   <link rel="stylesheet" href="/styles.css?v=16" />
+  <link rel="stylesheet" href="/vision.css?v=2" />
   <script>
     window.__JARVIS_TOKEN__ = "{{JARVIS_SESSION_TOKEN}}";
   </script>
@@ -29,6 +30,7 @@
       <div class="status-pills">
         <span class="pill" id="aiModePill" title="AI Knowledge Engine Mode">Local + Wiki + arXiv</span>
         <span class="pill" id="clockPill">--:--:--</span>
+        <button class="icon-btn" id="visionTopBtn" title="Vision AI Camera">👁️ Vision</button>
         <button class="icon-btn" id="mapTopBtn" title="Open Tactical Map">🗺 Map</button>
         <button class="icon-btn" id="repairTopBtn" title="Run Self-Repair &amp; Diagnostics">🔧 Repair</button>
         <button class="icon-btn" id="voiceToggleBtn" title="Toggle Gemini TTS Auto-Speak">🔊 Puck ON</button>
@@ -274,6 +276,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js" crossorigin=""></script>
-  <script src="/app.js?v=19"></script>
+  <script src="/app.js?v=20"></script>
+  <script src="/vision.js?v=1"></script>
 </body>
 </html>
